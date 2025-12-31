@@ -442,4 +442,92 @@
                 const div = document.createElement('div');
                 div.className = 'history-nav-item';
                 div.innerHTML = `<span>${key}</span> <span>➤</span>`;
-                div.onclick = () => op
+                div.onclick = () => openHistoryDays(key);
+                list.appendChild(div);
+            });
+            document.getElementById('historyMainModal').style.display = 'flex';
+        }
+        function openHistoryDays(key) {
+            document.getElementById('historySelectedMonthTitle').innerText = key;
+            const list = document.getElementById('historyDayList');
+            list.innerHTML = '';
+            for(let i=1; i<=31; i++) {
+                const btn = document.createElement('div');
+                btn.className = 'history-nav-item'; btn.style.justifyContent='center'; btn.innerText=`Day ${i}`;
+                btn.onclick = () => openHistoryDetail(key, i);
+                list.appendChild(btn);
+            }
+            document.getElementById('historyDaysModal').style.display = 'flex';
+        }
+        function openHistoryDetail(key, day) {
+            const monthData = history[key];
+            const content = document.getElementById('historyDetailContent');
+            content.innerHTML = '';
+            document.getElementById('historyDetailTitle').innerText = `${key} - Day ${day}`;
+            let hasData = false;
+            monthData.forEach(habit => {
+                const isChecked = habit.checks && habit.checks[day];
+                const note = (habit.notes && habit.notes[day]) ? habit.notes[day] : null;
+                if(isChecked || note) {
+                    hasData = true;
+                    const color = isChecked ? 'var(--success)' : '#555';
+                    content.innerHTML += `<div class="day-detail-row">
+                        <div style="display:flex; justify-content:space-between;"><strong>${habit.name}</strong>
+                        <span style="color:${color}; border:1px solid ${color}; padding:2px 8px; border-radius:4px; font-size:0.8rem;">${isChecked?'DONE':'MISSED'}</span></div>
+                        ${note ? `<div class="detail-note">📝 ${note}</div>` : ''}
+                    </div>`;
+                }
+            });
+            if(!hasData) content.innerHTML = "<p style='text-align:center; color:#777;'>No data.</p>";
+            document.getElementById('historyDetailModal').style.display = 'flex';
+        }
+        function closeHistoryMain() { document.getElementById('historyMainModal').style.display = 'none'; }
+        function closeHistoryDays() { document.getElementById('historyDaysModal').style.display = 'none'; }
+        function closeHistoryDetail() { document.getElementById('historyDetailModal').style.display = 'none'; }
+
+        // --- CHARTS ---
+        function updateCharts() {
+            let totalChecks = 0;
+            let totalPossible = habits.length * daysInCurrentMonth;
+            let dailyCounts = Array(daysInCurrentMonth).fill(0);
+
+            habits.forEach(h => {
+                Object.keys(h.checks).forEach(day => { dailyCounts[day - 1]++; totalChecks++; });
+            });
+
+            const rate = totalPossible > 0 ? (totalChecks / totalPossible) * 100 : 0;
+            const face = document.getElementById('progressFace');
+            const txt = document.getElementById('progressText');
+            document.getElementById('piePercentage').innerText = Math.round(rate) + "%";
+
+            if(rate===0){ face.innerText="😴"; txt.innerText="Start!"; }
+            else if(rate<30){ face.innerText="🙂"; txt.innerText="Building up..."; }
+            else if(rate<60){ face.innerText="😎"; txt.innerText="Consistent!"; }
+            else if(rate<85){ face.innerText="🔥"; txt.innerText="On Fire!"; }
+            else{ face.innerText="🚀"; txt.innerText="GOD MODE"; }
+
+            const ctxL = document.getElementById('lineChart').getContext('2d');
+            if(lineChartInstance) lineChartInstance.destroy();
+            lineChartInstance = new Chart(ctxL, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: daysInCurrentMonth}, (_, i) => i + 1),
+                    datasets: [{ label: 'Habits Done', data: dailyCounts, borderColor: '#A78BFA', backgroundColor: 'rgba(167, 139, 250, 0.2)', fill: true }]
+                },
+                options: { responsive: true, scales: { x: { display: false }, y: { beginAtZero: true, grid: { color: '#333' } } } }
+            });
+
+            const ctxP = document.getElementById('pieChart').getContext('2d');
+            if(pieChartInstance) pieChartInstance.destroy();
+            pieChartInstance = new Chart(ctxP, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Done', 'Left'],
+                    datasets: [{ data: [totalChecks, totalPossible - totalChecks], backgroundColor: ['#10B981', '#333'], borderWidth: 0 }]
+                },
+                options: { cutout: '70%', plugins: { legend: { display: false } } }
+            });
+        }
+    </script>
+</body>
+</html>
